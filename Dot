@@ -1,0 +1,171 @@
+import turtle as t, random, time
+
+screen = t.Screen()
+screen.setup(600,600)
+screen.bgcolor("black")
+screen.title("Zombie Survival")
+screen.tracer(0)
+player = t.Turtle()
+player.shape("triangle")
+player.color("blue")
+player.penup()
+player.speed(0)
+player.setheading(90)
+speed = 20
+def move_up(): player.setheading(90); player.forward(speed)
+def move_down(): player.setheading(270); player.forward(speed)
+def move_left(): player.setheading(180); player.forward(speed)
+def move_right(): player.setheading(0); player.forward(speed)
+screen.listen()
+screen.onkey(move_up,"w")
+screen.onkey(move_down,"s")
+screen.onkey(move_left,"a")
+screen.onkey(move_right,"d")
+msg = t.Turtle()
+msg.hideturtle()
+msg.penup()
+msg.goto(0,270)
+msg.color("white")
+def message(text,delay=900):
+    msg.clear()
+    msg.write(text,align="center",font=("Arial",16,"bold"))
+    screen.ontimer(msg.clear,delay)
+bullets = []
+big = False
+def shoot():
+    b = t.Turtle()
+    b.shape("circle")
+    b.color("yellow")
+    b.penup()
+    b.goto(player.pos())
+    b.setheading(player.heading())
+    if big: b.shapesize(2)
+    bullets.append(b)
+    message("Bang!")
+screen.onkey(shoot,"space")
+max_hp = 3
+hp = max_hp
+hpbar = t.Turtle()
+hpbar.hideturtle()
+hpbar.penup()
+hpbar.goto(-280,230)
+def draw_hp():
+    hpbar.clear()
+    hpbar.color("red")
+    hpbar.begin_fill()
+    for i in range(2):
+        hpbar.forward(100*(hp/max_hp))
+        hpbar.left(90)
+        hpbar.forward(15)
+        hpbar.left(90)
+    hpbar.end_fill()
+    hpbar.goto(-280,248)
+    hpbar.color("white")
+    hpbar.write(f"{hp}/{max_hp}",font=("Arial",10,"bold"))
+draw_hp()
+score = 0
+kills = 0
+shop = False
+lvl = 1
+sc = t.Turtle()
+sc.hideturtle()
+sc.color("white")
+sc.penup()
+sc.goto(-280,260)
+sc.write("Score: 0",font=("Arial",16))
+def open_shop():
+    global shop
+    if kills>0 and kills%10==0 and not shop:
+        shop = True
+        message("Shop opened! press U (5 kills)",2000)
+def upgrade():
+    global kills,speed,lvl,shop
+    if kills>=5:
+        kills -= 5
+        speed += 5
+        lvl += 1
+        shop = False
+        message("Speed Up ha!",1000)
+    else:
+        message("Need 5 kills",800)
+screen.onkey(upgrade,"u")
+zombies = []
+delay = 1000
+def spawn_zombie():
+    z = t.Turtle()
+    z.penup()
+    z.shape("circle")
+    z.speed_val = random.choice([1,2,3])
+    z.color(["green","orange","red"][z.speed_val-1])
+    side = random.choice(["t","b","l","r"])
+    if side=="t": z.goto(random.randint(-280,280),300)
+    elif side=="b": z.goto(random.randint(-280,280),-300)
+    elif side=="l": z.goto(-300,random.randint(-280,280))
+    else: z.goto(300,random.randint(-280,280))
+    zombies.append(z)
+    screen.ontimer(spawn_zombie,max(200,delay-score*20))
+spawn_zombie()
+pups = []
+def spawn_powerup():
+    p = t.Turtle()
+    p.penup()
+    p.kind = random.choice(["heal","big"])
+    p.shape("square")
+    p.color("green" if p.kind=="heal" else "purple")
+    p.goto(random.randint(-280,280),random.randint(-280,280))
+    pups.append(p)
+    screen.ontimer(spawn_powerup,random.randint(9000,15000))
+spawn_powerup()
+game_over = False 
+def loop():
+    global hp,score,kills,big,game_over
+    for z in zombies[:]:
+        z.setx(z.xcor()+ (player.xcor()>z.xcor())*z.speed_val - (player.xcor()<z.xcor())*z.speed_val)
+        z.sety(z.ycor()+ (player.ycor()>z.ycor())*z.speed_val - (player.ycor()<z.ycor())*z.speed_val)
+        if player.distance(z)<15:
+            z.hideturtle()
+            zombies.remove(z)
+            hp -= 1
+            draw_hp()
+            message("Hit!")
+            if hp<=0:
+                player.color("red")
+                sc.goto(0,0)
+                sc.write("GAME OVER l",align="center",font=("Arial",30))
+                game_over = True
+                return
+    for b in bullets[:]:
+        b.forward(20)
+        if abs(b.xcor())>300 or abs(b.ycor())>300:
+            b.hideturtle()
+            bullets.remove(b)
+            continue
+        for z in zombies[:]:
+            if b.distance(z)<15:
+                z.hideturtle()
+                zombies.remove(z)
+                if b in bullets:
+                    b.hideturtle()
+                    bullets.remove(b)
+                score += 1
+                kills += 1
+                open_shop()
+                sc.clear()
+                sc.write(f"Score: {score}",font=("Arial",16))
+                break
+    for p in pups[:]:
+        if player.distance(p)<18:
+            if p.kind=="heal" and hp<max_hp:
+                hp += 1
+                draw_hp()
+                message("+HP")
+            else:
+                big = True
+                message("Big bullet")
+                screen.ontimer(lambda: globals().update(big=False),2000)
+            p.hideturtle()
+            pups.remove(p)
+    screen.update()
+    screen.ontimer(loop,40)
+loop()
+screen.mainloop()
